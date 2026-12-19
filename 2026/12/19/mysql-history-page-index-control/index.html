@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#222" media="(prefers-color-scheme: dark)"><meta name="generator" content="Hexo 7.3.0">
+
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha256-VHqXKFhhMxcpubYf9xiWdCiojEbY9NexQ4jh8AxbvcM=" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.1.1/animate.min.css" integrity="sha256-PR7ttpcvz8qrF57fur/yAx1qXMFJeJFiA6pSzWi0OIE=" crossorigin="anonymous">
+
+<script class="next-config" data-name="main" type="application/json">{"hostname":"zhlifeiy.codes","root":"/","images":"/images","scheme":"Gemini","darkmode":true,"version":"8.28.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":true,"style":"flat","show_result":true},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"lazyload":true,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"搜索...","empty":"没有找到任何搜索结果：${query}","hits_time":"找到 ${hits} 个搜索结果（用时 ${time} 毫秒）","hits":"找到 ${hits} 个搜索结果"},"path":"/search.xml","localsearch":{"enable":true,"top_n_per_article":10,"unescape":false,"preload":false,"trigger":"auto"}}</script><script src="/js/config.js" defer></script>
+
+    <meta name="description" content="查十条历史记录，要等 14 秒。我把展示字段挪到分页之后再查，又给测试库加了三条索引，耗时降到 3.6 秒。准备把改动拆开交付时，一个问题卡住了我。如果这次只发代码，用户要等多久？ 🎧 文章导读您的浏览器不支持音频播放。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MySQL 首屏从 14 秒到 3.6 秒，改写 SQL 到底贡献了多少？">
+<meta property="og:url" content="https://zhlifeiy.codes/2026/12/19/mysql-history-page-index-control/index.html">
+<meta property="og:site_name" content="zhlifeiy · 工程笔记">
+<meta property="og:description" content="查十条历史记录，要等 14 秒。我把展示字段挪到分页之后再查，又给测试库加了三条索引，耗时降到 3.6 秒。准备把改动拆开交付时，一个问题卡住了我。如果这次只发代码，用户要等多久？ 🎧 文章导读您的浏览器不支持音频播放。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://zhlifeiy.codes/images/covers/mysql-history-page-index-control.jpg">
+<meta property="article:published_time" content="2026-12-19T11:45:45.000Z">
+<meta property="article:author" content="zhlifeiy35">
+<meta property="article:tag" content="MySQL">
+<meta property="article:tag" content="SQL优化">
+<meta property="article:tag" content="性能测试">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://zhlifeiy.codes/images/covers/mysql-history-page-index-control.jpg">
+
+
+<link rel="canonical" href="https://zhlifeiy.codes/2026/12/19/mysql-history-page-index-control/">
+
+
+<script class="next-config" data-name="page" type="application/json">{"sidebar":"","isHome":false,"isPost":true,"lang":"zh-CN","comments":true,"permalink":"https://zhlifeiy.codes/2026/12/19/mysql-history-page-index-control/","path":"2026/12/19/mysql-history-page-index-control/","title":"MySQL 首屏从 14 秒到 3.6 秒，改写 SQL 到底贡献了多少？"}</script>
+
+<script class="next-config" data-name="calendar" type="application/json">""</script>
+<title>MySQL 首屏从 14 秒到 3.6 秒，改写 SQL 到底贡献了多少？ | zhlifeiy · 工程笔记</title>
+  
+
+
+
+
+
+
+
+
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" integrity="sha256-XL2inqUJaslATFnHdJOi9GfQ60on8Wx1C2H8DYiN1xY=" crossorigin="anonymous" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lozad.js/1.16.0/lozad.min.js" integrity="sha256-mOFREFhqmHeQbXpK2lp4nA3qooVgACfh88fpJftLBbc=" crossorigin="anonymous" defer></script>
+<script src="/js/utils.js" defer></script><script src="/js/motion.js" defer></script><script src="/js/sidebar.js" defer></script><script src="/js/next-boot.js" defer></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/hexo-generator-searchdb/1.5.0/search.js" integrity="sha256-xFC6PJ82SL9b3WkGjFavNiA9gm5z6UBxWPiu4CYjptg=" crossorigin="anonymous" defer></script>
+<script src="/js/third-party/search/local-search.js" defer></script>
+
+
+
+
+
+
+
+  
+
+
+
+
+
+  <noscript>
+    <link rel="stylesheet" href="/css/noscript.css">
+  </noscript>
+<link rel="alternate" href="/atom.xml" title="zhlifeiy · 工程笔记" type="application/atom+xml">
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage" class="use-motion">
+  <div class="headband"></div>
+
+  <main class="main">
+    <div class="column">
+      <header class="header" itemscope itemtype="http://schema.org/WPHeader"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏" role="button">
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+        <span class="toggle-line"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <i class="logo-line"></i>
+      <p class="site-title">zhlifeiy · 工程笔记</p>
+      <i class="logo-line"></i>
+    </a>
+      <p class="site-subtitle" itemprop="description">把项目里的坑，写成可以复用的答案</p>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger" aria-label="搜索" role="button">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+<nav class="site-nav">
+  <ul class="main-menu menu"><li class="menu-item menu-item-home"><a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首页</a></li><li class="menu-item menu-item-项目"><a href="/projects/" rel="section"><i class="fa fa-diagram-project fa-fw"></i>项目</a></li><li class="menu-item menu-item-简历"><a href="/resume/" rel="section"><i class="fa fa-id-card fa-fw"></i>简历</a></li><li class="menu-item menu-item-archives"><a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>归档</a></li><li class="menu-item menu-item-categories"><a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分类</a></li><li class="menu-item menu-item-tags"><a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>标签</a></li><li class="menu-item menu-item-guestbook"><a href="/guestbook/" rel="section"><i class="fa fa-comment-dots fa-fw"></i>留言板</a></li><li class="menu-item menu-item-about"><a href="/about/" rel="section"><i class="fa fa-user fa-fw"></i>关于</a></li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜索
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+      <div class="search-header">
+        <span class="search-icon">
+          <i class="fa fa-search"></i>
+        </span>
+        <div class="search-input-container">
+          <input autocomplete="off" autocapitalize="off" maxlength="80"
+                placeholder="搜索..." spellcheck="false"
+                type="search" class="search-input">
+        </div>
+        <span class="popup-btn-close" role="button">
+          <i class="fa fa-times-circle"></i>
+        </span>
+      </div>
+      <div class="search-result-container">
+        <div class="search-result-icon">
+          <i class="fa fa-spinner fa-pulse fa-5x"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</header>
+        
+  
+  <aside class="sidebar">
+
+    <div class="sidebar-inner sidebar-nav-active sidebar-toc-active">
+      <ul class="sidebar-nav">
+        <li class="sidebar-nav-toc">
+          文章目录
+        </li>
+        <li class="sidebar-nav-overview">
+          站点概览
+        </li>
+      </ul>
+
+      <div class="sidebar-panel-container">
+        <!--noindex-->
+        <div class="post-toc-wrap sidebar-panel">
+            <div class="post-toc animated"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%88%E6%8B%BF%E6%8E%89%E6%9C%80%E5%AE%B9%E6%98%93%E8%AF%AF%E8%AF%BB%E7%9A%84%E9%82%A3%E4%B8%AA%E6%95%B0%E5%AD%97"><span class="nav-number">1.</span> <span class="nav-text">先拿掉最容易误读的那个数字</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8F%AA%E5%8F%96%E5%8D%81%E6%9D%A1%EF%BC%8C%E8%BF%98%E8%A6%81%E7%A2%B0%E9%82%A3%E4%B9%88%E5%A4%9A%E5%8E%86%E5%8F%B2%E8%AE%B0%E5%BD%95%EF%BC%9F"><span class="nav-number">2.</span> <span class="nav-text">为什么只取十条，还要碰那么多历史记录？</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%8A%8A%E6%99%AE%E9%80%9A%E8%AE%BE%E5%A4%87%E5%92%8C%E7%83%AD%E9%97%A8%E8%AE%BE%E5%A4%87%E5%88%86%E5%BC%80%E7%9C%8B"><span class="nav-number">3.</span> <span class="nav-text">把普通设备和热门设备分开看</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%9C%80%E5%90%8E%EF%BC%8C%E7%BB%99%E5%8F%91%E5%B8%83%E5%8D%95%E7%95%99%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98"><span class="nav-number">4.</span> <span class="nav-text">最后，给发布单留三个问题</span></a></li></ol></div>
+        </div>
+        <!--/noindex-->
+
+        <div class="site-overview-wrap sidebar-panel">
+          <div class="site-author animated" itemprop="author" itemscope itemtype="http://schema.org/Person">
+  <p class="site-author-name" itemprop="name">zhlifeiy35</p>
+  <div class="site-description" itemprop="description">记录项目实践、问题排查与工程经验</div>
+</div>
+<div class="site-state-wrap animated">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+        <a href="/archives/">
+          <span class="site-state-item-count">108</span>
+          <span class="site-state-item-name">日志</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+          <a href="/categories/">
+        <span class="site-state-item-count">18</span>
+        <span class="site-state-item-name">分类</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+          <a href="/tags/">
+        <span class="site-state-item-count">311</span>
+        <span class="site-state-item-name">标签</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author animated">
+      <span class="links-of-author-item">
+        <a href="https://github.com/zhdmm35" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;zhdmm35" rel="noopener me" target="_blank"><i class="fa fa-github fa-fw"></i>GitHub</a>
+      </span>
+  </div>
+
+        </div>
+      </div>
+    </div>
+
+    
+  </aside>
+
+
+    </div>
+
+    <div class="main-inner post posts-expand">
+
+
+  
+
+
+<div class="post-block">
+  
+  <div class="post-gallery" itemscope itemtype="http://schema.org/ImageGallery">
+    
+    <div class="post-gallery-image">
+      <img src="/images/covers/mysql-history-page-index-control.jpg" itemprop="contentUrl">
+    </div>
+    </div>
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://zhlifeiy.codes/2026/12/19/mysql-history-page-index-control/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="zhlifeiy35">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="zhlifeiy · 工程笔记">
+      <meta itemprop="description" content="记录项目实践、问题排查与工程经验">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content="MySQL 首屏从 14 秒到 3.6 秒，改写 SQL 到底贡献了多少？ | zhlifeiy · 工程笔记">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          MySQL 首屏从 14 秒到 3.6 秒，改写 SQL 到底贡献了多少？
+        </h1>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">发表于</span>
+
+      <time title="创建时间：2026-12-19 19:45:45" itemprop="dateCreated datePublished" datetime="2026-12-19T19:45:45+08:00">2026-12-19</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">分类于</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/%E5%B7%A5%E7%A8%8B%E5%AE%9E%E8%B7%B5/" itemprop="url" rel="index"><span itemprop="name">工程实践</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody"><p>查十条历史记录，要等 14 秒。我把展示字段挪到分页之后再查，又给测试库加了三条索引，耗时降到 3.6 秒。准备把改动拆开交付时，一个问题卡住了我。如果这次只发代码，用户要等多久？</p>
+<div class="audio-player"><p>🎧 文章导读</p><audio controls preload="none" src="/audio/mysql-history-page-index-control/narration.mp3">您的浏览器不支持音频播放。</audio></div>
+
+<span id="more"></span>
+
+<h2 id="先拿掉最容易误读的那个数字"><a href="#先拿掉最容易误读的那个数字" class="headerlink" title="先拿掉最容易误读的那个数字"></a>先拿掉最容易误读的那个数字</h2><p>这次用的是本地 MySQL 8.0.36，模拟 10 万条授权、100 万条动作。查全局第一页，每页十条。把实验按问题重新排一下，结果就清楚多了。</p>
+<table>
+<thead>
+<tr>
+<th>想回答的问题</th>
+<th align="right">左边</th>
+<th align="right">右边</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>同时改查询和索引，能快多少？</td>
+<td align="right">旧查询、原索引 14,205 ms</td>
+<td align="right">新查询、增加索引 3,569 ms</td>
+</tr>
+<tr>
+<td>索引一样，改写还值多少？</td>
+<td align="right">旧查询、增加索引 3,226 ms</td>
+<td align="right">新查询、增加索引 2,487 ms</td>
+</tr>
+<tr>
+<td>新查询用不上这三条索引呢？</td>
+<td align="right">缺同轮旧查询对照</td>
+<td align="right">新查询、忽略新增索引 13,882 ms</td>
+</tr>
+</tbody></table>
+<p>前两行各取三次中位数。第一轮有其他测试或建索引任务重叠，第二轮等其他规模测试结束才跑。最后一行用 <code>IGNORE INDEX</code> 单测一次。计时从单连接执行到取完结果，包含本地传输和解码，不含独立的状态统计，也没经过 HTTP。</p>
+<p>我能单独归给查询改写的证据，是第二行的 **739 毫秒，约 23%**，条件是三条实验索引都在。把第一行节省的时间减去 739 毫秒，再把差额全算给索引，仍然有问题。看看两行右边，同一套方案，光是换个测试时段就差了 1,082 毫秒。</p>
+<p>第三行最有用的地方在于提醒我，单发代码依然可能等上十几秒。要量出原索引下改写的净收益，还得把旧查询也放回同一轮，交替执行。</p>
+<h2 id="为什么只取十条，还要碰那么多历史记录？"><a href="#为什么只取十条，还要碰那么多历史记录？" class="headerlink" title="为什么只取十条，还要碰那么多历史记录？"></a>为什么只取十条，还要碰那么多历史记录？</h2><p>页面按最近一次有效操作排序。一条授权可能经历添加、撤销和重新添加。找不到有效操作时，才用授权创建时间。</p>
+<p>举个简化的例子。甲在周一创建，周五重新添加。乙在周四创建，没有动作。只看一条时，按创建时间先截出来的是乙。即使随后把乙的全部动作查得再准，甲也回不到第一页了。</p>
+<p>所以能推迟的是取展示字段。决定谁能进这一页的条件和排序，必须先算完。下面把字段改了名，省略范围限制和动态筛选，只展示查询结构。</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> p.id, p.event_at, u.display_name</span><br><span class="line"><span class="keyword">FROM</span> (</span><br><span class="line">    <span class="keyword">SELECT</span> g.id, g.user_id,</span><br><span class="line">           <span class="built_in">COALESCE</span>(a.last_at, g.created_at) <span class="keyword">AS</span> event_at</span><br><span class="line">    <span class="keyword">FROM</span> grants_demo g</span><br><span class="line">    <span class="keyword">LEFT</span> <span class="keyword">JOIN</span> (</span><br><span class="line">        <span class="keyword">SELECT</span> grant_id, <span class="built_in">MAX</span>(action_at) <span class="keyword">AS</span> last_at</span><br><span class="line">        <span class="keyword">FROM</span> actions_demo</span><br><span class="line">        <span class="keyword">WHERE</span> valid <span class="operator">=</span> <span class="number">1</span> <span class="keyword">AND</span> kind <span class="keyword">IN</span> (<span class="string">&#x27;add&#x27;</span>, <span class="string">&#x27;remove&#x27;</span>)</span><br><span class="line">        <span class="keyword">GROUP</span> <span class="keyword">BY</span> grant_id</span><br><span class="line">    ) a <span class="keyword">ON</span> a.grant_id <span class="operator">=</span> g.id</span><br><span class="line">    <span class="keyword">ORDER</span> <span class="keyword">BY</span> event_at <span class="keyword">DESC</span>, g.id <span class="keyword">DESC</span></span><br><span class="line">    LIMIT <span class="number">10</span></span><br><span class="line">) p</span><br><span class="line"><span class="keyword">LEFT</span> <span class="keyword">JOIN</span> users_demo u <span class="keyword">ON</span> u.id <span class="operator">=</span> p.user_id</span><br><span class="line"><span class="keyword">ORDER</span> <span class="keyword">BY</span> p.event_at <span class="keyword">DESC</span>, p.id <span class="keyword">DESC</span>;</span><br></pre></td></tr></table></figure>
+
+<p>这里假定用户 ID 唯一。如果用户输入姓名，内层就得先筛出符合条件的人。把姓名条件留在外层，可能从十条里筛掉九条，让读者误以为只有一条命中。外层再写一次排序，保证返回顺序，同一时间用 ID 区分。</p>
+<h2 id="把普通设备和热门设备分开看"><a href="#把普通设备和热门设备分开看" class="headerlink" title="把普通设备和热门设备分开看"></a>把普通设备和热门设备分开看</h2><p>百万动作那一档，执行计划中动作表从全表扫描、估算约 99.3 万行，变为覆盖索引范围扫描、估算约 49.7 万行。候选授权仍要用临时表和排序。即使只显示十条，前面还有一大段聚合工作。</p>
+<p>换到 50 万授权、500 万动作，三个场景各抽测一次，差距更直观。</p>
+<table>
+<thead>
+<tr>
+<th>查询</th>
+<th align="right">原方案</th>
+<th align="right">改写并加索引</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>普通设备筛选</td>
+<td align="right">4,801 ms</td>
+<td align="right">12.1 ms</td>
+</tr>
+<tr>
+<td>热门设备历史，含删除记录</td>
+<td align="right">16,569 ms</td>
+<td align="right">3,009 ms</td>
+</tr>
+<tr>
+<td>全局首屏</td>
+<td align="right">76,106 ms</td>
+<td align="right">12,555 ms</td>
+</tr>
+</tbody></table>
+<p>热门设备占了两成授权，动作表估算仍要读约 177 万行。普通设备对应的动作索引估算只读 6,617 行。这两个查询连删除记录的口径也有区别，不能拿耗时相除当作数据倾斜的影响倍数。它们适合一起放进回归集，防止只挑快的场景验收。</p>
+<h2 id="最后，给发布单留三个问题"><a href="#最后，给发布单留三个问题" class="headerlink" title="最后，给发布单留三个问题"></a>最后，给发布单留三个问题</h2><ol>
+<li><strong>顺序变了吗？</strong> 这次对了 28 组结果，列表和导出按原顺序比完整结果摘要，统计先按分组排序。中档导出比到 5 万行。总数一样也要查页边界，尤其是同一时间和没有动作的记录。</li>
+<li><strong>哪些条件会退步？</strong> 中档忽略新增索引时，普通设备单次用了 1,115 毫秒，原基线中位数为 772 毫秒。深分页也要补同样的对照。目前偏移一半的 14,069 → 3,194 毫秒只说明组合方案的表现。</li>
+<li><strong>写入愿意付多少代价？</strong> 最大档三条索引约占 344、365 和 24 MiB。线上是否有重叠索引、持续写入受多大影响、建索引要多久，这轮都没测。</li>
+</ol>
+<p>所以这三条索引留在了测试目录。若全局首屏仍超时，我会先拿一条撤销后又补录旧动作的样本，推演怎样维护最新有效时间。把聚合搬到写入端之前，至少要能回答一个问题：当前最新动作失效后，谁负责找回上一条？</p>
+
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/MySQL/" rel="tag"># MySQL</a>
+              <a href="/tags/SQL%E4%BC%98%E5%8C%96/" rel="tag"># SQL优化</a>
+              <a href="/tags/%E6%80%A7%E8%83%BD%E6%B5%8B%E8%AF%95/" rel="tag"># 性能测试</a>
+          </div>
+
+        
+
+          <div class="post-nav">
+            <div class="post-nav-item">
+                <a href="/2026/11/09/clickhouse-monitoring-rollup-performance/" rel="prev" title="从重复扫描到分钟汇总：ClickHouse 监控页面的分层性能优化">
+                  <i class="fa fa-angle-left"></i> 从重复扫描到分钟汇总：ClickHouse 监控页面的分层性能优化
+                </a>
+            </div>
+            <div class="post-nav-item">
+                <a href="/2026/12/19/gateway-serial-cooldown/" rel="next" title="每次冷却 100 毫秒，一个网关每秒能跑十个任务吗？">
+                  每次冷却 100 毫秒，一个网关每秒能跑十个任务吗？ <i class="fa fa-angle-right"></i>
+                </a>
+            </div>
+          </div>
+    </footer>
+  </article>
+</div>
+
+
+
+
+
+
+    
+  
+  <div class="comments giscus-container">
+  </div>
+  
+  
+</div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+
+  <div class="copyright">
+    &copy; 
+    <span itemprop="copyrightYear">2026</span>
+    <span class="with-love">
+      <i class="fa fa-heart"></i>
+    </span>
+    <span class="author" itemprop="copyrightHolder">zhlifeiy35</span>
+  </div>
+
+    </div>
+  </footer>
+
+  
+  <div class="toggle sidebar-toggle" role="button">
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+    <span class="toggle-line"></span>
+  </div>
+  <div class="sidebar-dimmer"></div>
+  <div class="back-to-top" role="button" aria-label="返回顶部">
+    <i class="fa fa-arrow-up fa-lg"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+  <a href="https://github.com/zhdmm35" class="github-corner" title="在 GitHub 上关注我" aria-label="在 GitHub 上关注我" rel="noopener" target="_blank"><svg width="80" height="80" viewBox="0 0 250 250" aria-hidden="true"><path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path><path d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor" style="transform-origin: 130px 106px;" class="octo-arm"></path><path d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor" class="octo-body"></path></svg></a>
+
+<noscript>
+  <div class="noscript-warning">Theme NexT works best with JavaScript enabled</div>
+</noscript>
+<script class="next-config" data-name="giscus" type="application/json">{"enable":true,"repo":"zhdmm35/zhdmm35.github.io","repo_id":"R_kgDOON4bhg","category":"Announcements","category_id":"DIC_kwDOON4bhs4C3dEc","mapping":"pathname","strict":0,"reactions_enabled":1,"emit_metadata":0,"theme":"preferred_color_scheme","lang":"zh-CN","crossorigin":"anonymous","input_position":"bottom","loading":"lazy"}</script>
+
+<script>
+document.addEventListener('page:loaded', () => {
+  if (!CONFIG.page.comments) return;
+
+  NexT.utils.loadComments('.giscus-container')
+    .then(() => NexT.utils.getScript('https://giscus.app/client.js', {
+      attributes: {
+        async                   : true,
+        crossOrigin             : 'anonymous',
+        'data-repo'             : CONFIG.giscus.repo,
+        'data-repo-id'          : CONFIG.giscus.repo_id,
+        'data-category'         : CONFIG.giscus.category,
+        'data-category-id'      : CONFIG.giscus.category_id,
+        'data-mapping'          : CONFIG.giscus.mapping,
+        'data-strict'           : CONFIG.giscus.strict,
+        'data-reactions-enabled': CONFIG.giscus.reactions_enabled,
+        'data-emit-metadata'    : CONFIG.giscus.emit_metadata,
+        'data-theme'            : CONFIG.giscus.theme,
+        'data-lang'             : CONFIG.giscus.lang,
+        'data-input-position'   : CONFIG.giscus.input_position,
+        'data-loading'          : CONFIG.giscus.loading
+      },
+      parentNode: document.querySelector('.giscus-container')
+    }));
+});
+</script>
+<script defer src="/js/blog-assistant.js" data-endpoint="https://zhlifeiy-blog-assistant.huiyaozhang07.workers.dev/ask"></script>
+
+</body>
+</html>

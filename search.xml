@@ -19698,4 +19698,180 @@ if (typeof mermaid !== 'undefined') {
         <tag>限流</tag>
       </tags>
   </entry>
+  <entry>
+    <title>每次冷却 100 毫秒，一个网关每秒能跑十个任务吗？</title>
+    <url>/2026/12/19/gateway-serial-cooldown/</url>
+    <content><![CDATA[<p>两台设备各排一条队，单看任何一台都没有并发。可把两条时间线叠在一起，它们会在同一毫秒向同一个网关发命令。后来我把串行调度移到网关这一层，又加了 100 毫秒冷却。要算它每秒能处理多少任务，得先看这 100 毫秒从哪一刻开始算。</p>
+<div class="audio-player"><p>🎧 文章导读</p><audio controls preload="none" src="/audio/gateway-serial-cooldown/narration.mp3">您的浏览器不支持音频播放。</audio></div>
+
+<span id="more"></span>
+
+<h2 id="给调度器画一张只有三个任务的时间表"><a href="#给调度器画一张只有三个任务的时间表" class="headerlink" title="给调度器画一张只有三个任务的时间表"></a>给调度器画一张只有三个任务的时间表</h2><p>假设 A1、A2 走网关 A，B1 走网关 B。为了看清名额什么时候归还，故意把全局执行名额设成一个。三个任务都有活可干，A1 先拿到名额。以下是演算，时间从 A1 开始执行算起。</p>
+<table>
+<thead>
+<tr>
+<th>时刻</th>
+<th>发生了什么</th>
+<th>全局名额</th>
+<th>网关 A</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0 ms</td>
+<td>A1 开始，A2 和 B1 等待</td>
+<td>A1 占用</td>
+<td>忙</td>
+</tr>
+<tr>
+<td>400 ms</td>
+<td>A1 返回，B1 立即开始</td>
+<td>B1 占用</td>
+<td>冷却中</td>
+</tr>
+<tr>
+<td>460 ms</td>
+<td>B1 返回</td>
+<td>空闲</td>
+<td>仍在冷却</td>
+</tr>
+<tr>
+<td>500 ms</td>
+<td>A2 最早可开始</td>
+<td>A2 占用</td>
+<td>忙</td>
+</tr>
+</tbody></table>
+<p>我最关心的是 400 到 460 毫秒。假如在工作线程里直接睡 100 毫秒，B1 就得跟着等。另一个容易写错的位置是 460 毫秒。全局已经空了，若调度器只看线程池，A2 会提前 40 毫秒启动。</p>
+<p>这就需要分别记两件事。<strong>全局名额回答还能不能干活，网关的忙碌标记回答能不能在这里干活。</strong></p>
+<h2 id="执行结束时，先还哪一个名额？"><a href="#执行结束时，先还哪一个名额？" class="headerlink" title="执行结束时，先还哪一个名额？"></a>执行结束时，先还哪一个名额？</h2><p>实际动作存在数据库，内存里排的是唤醒设备去领任务的工作。一次唤醒可能领不到动作。下面是按单实例实现简化的 Java 示意，省略了关闭、调度拒绝和核卡计数分支。</p>
+<figure class="highlight java"><table><tr><td class="code"><pre><span class="line"><span class="keyword">void</span> <span class="title function_">run</span><span class="params">(Lane lane, BooleanSupplier job)</span> &#123;</span><br><span class="line">    <span class="type">boolean</span> <span class="variable">claimed</span> <span class="operator">=</span> <span class="literal">false</span>;</span><br><span class="line">    <span class="keyword">try</span> &#123;</span><br><span class="line">        claimed = job.getAsBoolean();</span><br><span class="line">    &#125; <span class="keyword">finally</span> &#123;</span><br><span class="line">        finish(lane, claimed);</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">synchronized</span> <span class="keyword">void</span> <span class="title function_">finish</span><span class="params">(Lane lane, <span class="type">boolean</span> claimed)</span> &#123;</span><br><span class="line">    active--;</span><br><span class="line">    <span class="keyword">if</span> (claimed) &#123;</span><br><span class="line">        workers.schedule(() -&gt; release(lane), <span class="number">100</span>, MILLISECONDS);</span><br><span class="line">        drain();</span><br><span class="line">    &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">        release(lane);</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">synchronized</span> <span class="keyword">void</span> <span class="title function_">release</span><span class="params">(Lane lane)</span> &#123;</span><br><span class="line">    lane.busy = <span class="literal">false</span>;</span><br><span class="line">    offer(lane);</span><br><span class="line">    drain();</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>第一处 <code>drain()</code> 允许其他网关马上接活。此时 A 的 <code>busy</code> 仍然为真，A2 进不了就绪队列。延迟回调执行时，<code>offer</code> 才会把有积压的 A 放回队列。</p>
+<p>这里的布尔值尤其容易读错。它表示本轮是否领到任务。空唤醒直接释放，领到任务并正常返回才走冷却。如果调用抛出异常，Java 赋值没有完成，局部变量仍是初始值。审查这段代码时，我会专门检查任务内部怎样处理“命令已发出，随后抛异常”这条路径。仅看这个布尔值，无法保证所有异常都经历冷却。</p>
+<h2 id="每秒十个，少算了哪段时间？"><a href="#每秒十个，少算了哪段时间？" class="headerlink" title="每秒十个，少算了哪段时间？"></a>每秒十个，少算了哪段时间？</h2><p>假设单网关一直有积压，每轮都领到任务并正常返回。忽略调度开销，连续两次开始之间至少要经过一轮执行和冷却。按稳定执行时间估算：</p>
+<table>
+<thead>
+<tr>
+<th align="right">每轮执行占用</th>
+<th align="right">加上冷却后的周期</th>
+<th align="right">每秒约完成</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">50 ms</td>
+<td align="right">150 ms</td>
+<td align="right">6.67 个任务</td>
+</tr>
+<tr>
+<td align="right">400 ms</td>
+<td align="right">500 ms</td>
+<td align="right">2 个任务</td>
+</tr>
+<tr>
+<td align="right">1,900 ms</td>
+<td align="right">2,000 ms</td>
+<td align="right">0.5 个任务</td>
+</tr>
+</tbody></table>
+<p>同步等待回执的时间也占着这条通道。要是一个任务内部又调用了多次设备接口，任务数和命令数还得分开统计。想估设备侧吞吐，应该直接数实际发出的命令，并对照回执时间。</p>
+<p>这也解释了为什么把同步等待改成提交后立即返回，需要重新检查并发。若 50 毫秒拿到的是受理通知，设备还要两秒才能做完，那么平台已经开始下一轮时，上一轮可能仍在设备端排队。关于这层区别，之前写过<a href="/2026/11/02/2026-11-02-access-command-layered-failure/">平台显示 SUCCESS，为什么 6 台门禁仍下发失败</a>。</p>
+<h2 id="给核卡留一条观察线"><a href="#给核卡留一条观察线" class="headerlink" title="给核卡留一条观察线"></a>给核卡留一条观察线</h2><p>实际队列里还有后台回读和补绑。人员添加、撤权优先。某个网关原本只排着核卡，人员任务到了，就把这个网关从核卡就绪队列移到普通就绪队列。已经开始的回读会继续跑完。</p>
+<p>共享容量为 4 时，核卡最多同时占 3 个名额。第四个名额可以接其他空闲网关的人员任务。若新任务恰好也走正在核卡的 A，仍要等 A 释放。容量只有 1 时，核卡也能执行，无法额外预留位置。</p>
+<p>我会用两组测试验收。第一组复现上面的时间表，记录每次开始和结束，检查同网关的最小间隔，确认 B 能利用 A 的冷却期。第二组持续送入人员任务，观察最老一条核卡已经等了多久。优先队列能让前台先走，也可能让后台一直排不上。</p>
+<p>最后还要确认部署实例数。这里的忙碌标记存在进程内。两个实例各自都做到一次只跑一个，合在一起仍可能同时向 A 发送。扩实例前，先把两边按网关标识合并成一张时间表，再看有没有重叠。</p>
+]]></content>
+      <categories>
+        <category>工程实践</category>
+      </categories>
+      <tags>
+        <tag>Java</tag>
+        <tag>并发</tag>
+        <tag>限流</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>MySQL 首屏从 14 秒到 3.6 秒，改写 SQL 到底贡献了多少？</title>
+    <url>/2026/12/19/mysql-history-page-index-control/</url>
+    <content><![CDATA[<p>查十条历史记录，要等 14 秒。我把展示字段挪到分页之后再查，又给测试库加了三条索引，耗时降到 3.6 秒。准备把改动拆开交付时，一个问题卡住了我。如果这次只发代码，用户要等多久？</p>
+<div class="audio-player"><p>🎧 文章导读</p><audio controls preload="none" src="/audio/mysql-history-page-index-control/narration.mp3">您的浏览器不支持音频播放。</audio></div>
+
+<span id="more"></span>
+
+<h2 id="先拿掉最容易误读的那个数字"><a href="#先拿掉最容易误读的那个数字" class="headerlink" title="先拿掉最容易误读的那个数字"></a>先拿掉最容易误读的那个数字</h2><p>这次用的是本地 MySQL 8.0.36，模拟 10 万条授权、100 万条动作。查全局第一页，每页十条。把实验按问题重新排一下，结果就清楚多了。</p>
+<table>
+<thead>
+<tr>
+<th>想回答的问题</th>
+<th align="right">左边</th>
+<th align="right">右边</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>同时改查询和索引，能快多少？</td>
+<td align="right">旧查询、原索引 14,205 ms</td>
+<td align="right">新查询、增加索引 3,569 ms</td>
+</tr>
+<tr>
+<td>索引一样，改写还值多少？</td>
+<td align="right">旧查询、增加索引 3,226 ms</td>
+<td align="right">新查询、增加索引 2,487 ms</td>
+</tr>
+<tr>
+<td>新查询用不上这三条索引呢？</td>
+<td align="right">缺同轮旧查询对照</td>
+<td align="right">新查询、忽略新增索引 13,882 ms</td>
+</tr>
+</tbody></table>
+<p>前两行各取三次中位数。第一轮有其他测试或建索引任务重叠，第二轮等其他规模测试结束才跑。最后一行用 <code>IGNORE INDEX</code> 单测一次。计时从单连接执行到取完结果，包含本地传输和解码，不含独立的状态统计，也没经过 HTTP。</p>
+<p>我能单独归给查询改写的证据，是第二行的 **739 毫秒，约 23%**，条件是三条实验索引都在。把第一行节省的时间减去 739 毫秒，再把差额全算给索引，仍然有问题。看看两行右边，同一套方案，光是换个测试时段就差了 1,082 毫秒。</p>
+<p>第三行最有用的地方在于提醒我，单发代码依然可能等上十几秒。要量出原索引下改写的净收益，还得把旧查询也放回同一轮，交替执行。</p>
+<h2 id="为什么只取十条，还要碰那么多历史记录？"><a href="#为什么只取十条，还要碰那么多历史记录？" class="headerlink" title="为什么只取十条，还要碰那么多历史记录？"></a>为什么只取十条，还要碰那么多历史记录？</h2><p>页面按最近一次有效操作排序。一条授权可能经历添加、撤销和重新添加。找不到有效操作时，才用授权创建时间。</p>
+<p>举个简化的例子。甲在周一创建，周五重新添加。乙在周四创建，没有动作。只看一条时，按创建时间先截出来的是乙。即使随后把乙的全部动作查得再准，甲也回不到第一页了。</p>
+<p>所以能推迟的是取展示字段。决定谁能进这一页的条件和排序，必须先算完。下面把字段改了名，省略范围限制和动态筛选，只展示查询结构。</p>
+<figure class="highlight sql"><table><tr><td class="code"><pre><span class="line"><span class="keyword">SELECT</span> p.id, p.event_at, u.display_name</span><br><span class="line"><span class="keyword">FROM</span> (</span><br><span class="line">    <span class="keyword">SELECT</span> g.id, g.user_id,</span><br><span class="line">           <span class="built_in">COALESCE</span>(a.last_at, g.created_at) <span class="keyword">AS</span> event_at</span><br><span class="line">    <span class="keyword">FROM</span> grants_demo g</span><br><span class="line">    <span class="keyword">LEFT</span> <span class="keyword">JOIN</span> (</span><br><span class="line">        <span class="keyword">SELECT</span> grant_id, <span class="built_in">MAX</span>(action_at) <span class="keyword">AS</span> last_at</span><br><span class="line">        <span class="keyword">FROM</span> actions_demo</span><br><span class="line">        <span class="keyword">WHERE</span> valid <span class="operator">=</span> <span class="number">1</span> <span class="keyword">AND</span> kind <span class="keyword">IN</span> (<span class="string">&#x27;add&#x27;</span>, <span class="string">&#x27;remove&#x27;</span>)</span><br><span class="line">        <span class="keyword">GROUP</span> <span class="keyword">BY</span> grant_id</span><br><span class="line">    ) a <span class="keyword">ON</span> a.grant_id <span class="operator">=</span> g.id</span><br><span class="line">    <span class="keyword">ORDER</span> <span class="keyword">BY</span> event_at <span class="keyword">DESC</span>, g.id <span class="keyword">DESC</span></span><br><span class="line">    LIMIT <span class="number">10</span></span><br><span class="line">) p</span><br><span class="line"><span class="keyword">LEFT</span> <span class="keyword">JOIN</span> users_demo u <span class="keyword">ON</span> u.id <span class="operator">=</span> p.user_id</span><br><span class="line"><span class="keyword">ORDER</span> <span class="keyword">BY</span> p.event_at <span class="keyword">DESC</span>, p.id <span class="keyword">DESC</span>;</span><br></pre></td></tr></table></figure>
+
+<p>这里假定用户 ID 唯一。如果用户输入姓名，内层就得先筛出符合条件的人。把姓名条件留在外层，可能从十条里筛掉九条，让读者误以为只有一条命中。外层再写一次排序，保证返回顺序，同一时间用 ID 区分。</p>
+<h2 id="把普通设备和热门设备分开看"><a href="#把普通设备和热门设备分开看" class="headerlink" title="把普通设备和热门设备分开看"></a>把普通设备和热门设备分开看</h2><p>百万动作那一档，执行计划中动作表从全表扫描、估算约 99.3 万行，变为覆盖索引范围扫描、估算约 49.7 万行。候选授权仍要用临时表和排序。即使只显示十条，前面还有一大段聚合工作。</p>
+<p>换到 50 万授权、500 万动作，三个场景各抽测一次，差距更直观。</p>
+<table>
+<thead>
+<tr>
+<th>查询</th>
+<th align="right">原方案</th>
+<th align="right">改写并加索引</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>普通设备筛选</td>
+<td align="right">4,801 ms</td>
+<td align="right">12.1 ms</td>
+</tr>
+<tr>
+<td>热门设备历史，含删除记录</td>
+<td align="right">16,569 ms</td>
+<td align="right">3,009 ms</td>
+</tr>
+<tr>
+<td>全局首屏</td>
+<td align="right">76,106 ms</td>
+<td align="right">12,555 ms</td>
+</tr>
+</tbody></table>
+<p>热门设备占了两成授权，动作表估算仍要读约 177 万行。普通设备对应的动作索引估算只读 6,617 行。这两个查询连删除记录的口径也有区别，不能拿耗时相除当作数据倾斜的影响倍数。它们适合一起放进回归集，防止只挑快的场景验收。</p>
+<h2 id="最后，给发布单留三个问题"><a href="#最后，给发布单留三个问题" class="headerlink" title="最后，给发布单留三个问题"></a>最后，给发布单留三个问题</h2><ol>
+<li><strong>顺序变了吗？</strong> 这次对了 28 组结果，列表和导出按原顺序比完整结果摘要，统计先按分组排序。中档导出比到 5 万行。总数一样也要查页边界，尤其是同一时间和没有动作的记录。</li>
+<li><strong>哪些条件会退步？</strong> 中档忽略新增索引时，普通设备单次用了 1,115 毫秒，原基线中位数为 772 毫秒。深分页也要补同样的对照。目前偏移一半的 14,069 → 3,194 毫秒只说明组合方案的表现。</li>
+<li><strong>写入愿意付多少代价？</strong> 最大档三条索引约占 344、365 和 24 MiB。线上是否有重叠索引、持续写入受多大影响、建索引要多久，这轮都没测。</li>
+</ol>
+<p>所以这三条索引留在了测试目录。若全局首屏仍超时，我会先拿一条撤销后又补录旧动作的样本，推演怎样维护最新有效时间。把聚合搬到写入端之前，至少要能回答一个问题：当前最新动作失效后，谁负责找回上一条？</p>
+]]></content>
+      <categories>
+        <category>工程实践</category>
+      </categories>
+      <tags>
+        <tag>MySQL</tag>
+        <tag>SQL优化</tag>
+        <tag>性能测试</tag>
+      </tags>
+  </entry>
 </search>

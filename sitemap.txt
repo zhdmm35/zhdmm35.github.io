@@ -104,6 +104,8 @@ https://zhlifeiy.codes/2026/11/02/2026-11-02-revocable-long-lived-session/
 https://zhlifeiy.codes/2026/11/09/clickhouse-monitoring-rollup-performance/
 https://zhlifeiy.codes/2026/11/09/concurrent-checkin-consistency/
 https://zhlifeiy.codes/2026/11/09/load-test-long-tail-rate-limit/
+https://zhlifeiy.codes/2026/12/19/gateway-serial-cooldown/
+https://zhlifeiy.codes/2026/12/19/mysql-history-page-index-control/
 https://zhlifeiy.codes/404.html
 https://zhlifeiy.codes/categories/index.html
 https://zhlifeiy.codes/guestbook/index.html
