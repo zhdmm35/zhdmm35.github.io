@@ -19874,4 +19874,90 @@ if (typeof mermaid !== 'undefined') {
         <tag>性能测试</tag>
       </tags>
   </entry>
+  <entry>
+    <title>Obsidian 笔记怎么在电脑和安卓之间同步？从第一次配置到旧版升级</title>
+    <url>/2026/12/19/obsidian-sync-getting-started/</url>
+    <content><![CDATA[<p>电脑刚写完一篇笔记，手机刷新了两次还看不到。遇到这种情况，我会先打开 GitHub，看看那句话有没有出现在仓库里。只看这一处，就知道下一步该查电脑还是手机。</p>
+<div class="audio-player"><p>🎧 文章导读</p><audio controls preload="none" src="/audio/obsidian-sync-getting-started/narration.mp3">您的浏览器不支持音频播放。</audio></div>
+
+<span id="more"></span>
+
+<h2 id="先弄清楚，笔记经过了哪里"><a href="#先弄清楚，笔记经过了哪里" class="headerlink" title="先弄清楚，笔记经过了哪里"></a>先弄清楚，笔记经过了哪里</h2><p>我在电脑上照常用 Obsidian 写 Markdown。Windows 上的 VaultSync 负责把文件夹里的改动推到自己的 GitHub 仓库，也会定期把远端改动拉回来。安卓上的 Obsidian Mobile Companion 直接读写这个仓库。两个工具都来自<a href="https://github.com/zhdmm35/obsidian-mobile-companion">这个开源项目</a>，和 Obsidian 官方的付费同步服务相互独立。</p>
+<p>这也解释了一个常见场景。出门前电脑已经上传成功，路上关着电脑，手机照样能读到那篇笔记。反过来，如果写完就合上电脑，后台还没来得及上传，手机刷新多少次也看不到最后几行。</p>
+<h2 id="已经用过旧版，只想更新手机"><a href="#已经用过旧版，只想更新手机" class="headerlink" title="已经用过旧版，只想更新手机"></a>已经用过旧版，只想更新手机</h2><p>如果你装的是项目发布的 Android v0.1.3，直接下载 <a href="https://github.com/zhdmm35/obsidian-mobile-companion/releases/download/v0.1.4/obsidian-mobile-companion-v0.1.4.apk">v0.1.4 签名 APK（候选版）</a>，打开后选「更新」。<strong>保留旧应用，不要先卸载或清除数据。</strong></p>
+<p>我核对过这两个安装包，应用包名和签名证书一致，新版也有本地数据库升级步骤。正常覆盖安装可以沿用原有配置。升级前，先把草稿中心里重要但还没上传的内容另存一份。更新后刷新原仓库，打开最近改过的笔记核对即可。电脑同步正常的话，可以继续用原来的版本。</p>
+<p>如果系统提示签名冲突，先停下来核对旧包的来源。尤其是用过自行编译的调试版时，先保住本地草稿，再处理安装问题。</p>
+<h2 id="第一次用，先让电脑传一篇笔记"><a href="#第一次用，先让电脑传一篇笔记" class="headerlink" title="第一次用，先让电脑传一篇笔记"></a>第一次用，先让电脑传一篇笔记</h2><p>如果还没开始记笔记，可以先用 Obsidian 创建一个本地库，写一篇 <code>同步测试.md</code>，正文只写「电脑写下第一行」。已经有笔记的朋友，先备份原目录，再按实际情况选入口。</p>
+<table>
+<thead>
+<tr>
+<th>笔记目前在哪里</th>
+<th>从哪里开始</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>只有电脑里有</td>
+<td>在 GitHub <a href="https://github.com/new">新建私有仓库</a>，留空，不勾选 README。向导选「电脑已有笔记」</td>
+</tr>
+<tr>
+<td>只有 GitHub 上有</td>
+<td>在电脑准备一个空文件夹，选「从 GitHub 下载已有笔记」</td>
+</tr>
+<tr>
+<td>两边都有内容，之前没关联</td>
+<td>先把远端下载到另一个空目录，核对同名文件，再合并本地内容</td>
+</tr>
+</tbody></table>
+<p>下载 <a href="https://github.com/zhdmm35/obsidian-mobile-companion/releases/download/vaultsync-v0.3.0/VaultSync-v0.3.0-windows-x64.zip">VaultSync v0.3.0 Windows x64 完整便携包</a>，解压到固定位置。它带了 Git 和 Node.js，双击 <code>VaultSync.vbs</code> 就能打开配置窗口。</p>
+<ol>
+<li>选择笔记库的根目录，填入自己的仓库地址，例如 <code>https://github.com/owner/notes</code>。按提示填写提交者姓名和邮箱。</li>
+<li>点击「检查并保存配置」，根据提示登录 GitHub。检查预览里的目录、分支和文件列表。尤其留意隐藏目录、私人附件和不打算同步的大文件。发现范围不对，先调整忽略规则，再重新预览。</li>
+<li>点击「确认启用自启并同步」。等窗口显示同步成功时间，再去 GitHub 打开测试笔记，确认能读到第一行。</li>
+</ol>
+<p>以后可以关闭配置窗口，后台会继续工作。启用自启后，记得把解压目录留在原处。</p>
+<h2 id="手机连上同一个仓库"><a href="#手机连上同一个仓库" class="headerlink" title="手机连上同一个仓库"></a>手机连上同一个仓库</h2><p>在 Android 8.0 或以上的手机安装上面的 APK。电脑已经登录了 GitHub，手机仍需要单独验证身份。</p>
+<ol>
+<li>打开 GitHub 的<a href="https://github.com/settings/personal-access-tokens/new">细粒度访问令牌创建页</a>，选择笔记仓库的所有者。在 Repository access 里选 Only select repositories，只勾选笔记仓库。需要编辑时，把 Contents 设为 Read and write。</li>
+<li>在手机引导页粘贴令牌并验证。令牌只填进应用，别把它写进会同步的笔记。</li>
+<li>在列表里选仓库。用新版电脑端也可以点「连接手机」，在手机上扫码或粘贴「手机配置」，再点「添加」。如果提示分支不一致，先检查电脑使用的分支和 GitHub 默认分支。</li>
+<li>等目录加载完，打开 <code>同步测试.md</code>。看见「电脑写下第一行」后，在下一行写「手机补上第二行」，保存并确认上传。回到电脑点「立即同步」，再用 Obsidian 打开它。</li>
+</ol>
+<p>两行都在，两个方向就都走通了。准备离线阅读时，提前下载常用文件夹。手机看到目录，只能说明索引已经加载，正文和图片可能还没缓存。</p>
+<h2 id="找不到更新，先看哪一端"><a href="#找不到更新，先看哪一端" class="headerlink" title="找不到更新，先看哪一端"></a>找不到更新，先看哪一端</h2><table>
+<thead>
+<tr>
+<th>看到的现象</th>
+<th>下一步</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>电脑写了，GitHub 没变</td>
+<td>点「立即同步」，看最近成功时间和失败提示。仅显示「后台运行中」还不够</td>
+</tr>
+<tr>
+<td>GitHub 已更新，手机仍是旧内容</td>
+<td>核对仓库与分支，联网刷新，重新打开笔记</td>
+</tr>
+<tr>
+<td>手机写了，GitHub 没变</td>
+<td>打开草稿中心，检查有没有只保存在本机的内容</td>
+</tr>
+<tr>
+<td>GitHub 有手机的新内容，电脑还没变</td>
+<td>点「立即同步」。如果手动能收到，检查自动拉取间隔</td>
+</tr>
+</tbody></table>
+<p>新配置默认在电脑停止编辑约 <strong>30 秒</strong> 后上传，每 <strong>5 分钟</strong> 检查一次远端。旧配置可能保留了更长的间隔。比如每半小时检查一次，刚检查完就从手机上传，电脑可能要等接近半小时才看得到。</p>
+<p>还有个容易漏掉的按钮。新版首页「随手记」里点「完成」，内容会留在本机草稿中心。赶时间时可以先记下来，等整理好再上传。要是准备换手机，记得先检查这里。</p>
+<p>想了解电脑后台怎样处理文件变化、手机怎样刷新目录，可以接着读<a href="/2026/09/06/obsidian-mobile-phase6-sync/">之前的自动同步开发记录</a>。</p>
+]]></content>
+      <categories>
+        <category>Android 开发</category>
+      </categories>
+      <tags>
+        <tag>Android</tag>
+        <tag>Obsidian</tag>
+        <tag>GitHub</tag>
+      </tags>
+  </entry>
 </search>

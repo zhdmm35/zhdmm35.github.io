@@ -974,6 +974,15 @@
   </url>
   
   <url>
+    <loc>https://zhlifeiy.codes/2026/12/19/obsidian-sync-getting-started/</loc>
+    
+    <lastmod>2026-12-19</lastmod>
+    
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  
+  <url>
     <loc>https://zhlifeiy.codes/404.html</loc>
     
     <lastmod>2026-07-25</lastmod>
@@ -3217,6 +3226,13 @@
   
   <url>
     <loc>https://zhlifeiy.codes/tags/%E9%99%90%E6%B5%81/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.2</priority>
+  </url>
+  
+  <url>
+    <loc>https://zhlifeiy.codes/tags/GitHub/</loc>
     <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>

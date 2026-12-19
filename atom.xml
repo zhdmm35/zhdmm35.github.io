@@ -6,7 +6,7 @@
   <link href="https://zhlifeiy.codes/atom.xml" rel="self"/>
   
   <link href="https://zhlifeiy.codes/"/>
-  <updated>2026-12-19T11:45:46.000Z</updated>
+  <updated>2026-12-19T12:38:20.000Z</updated>
   <id>https://zhlifeiy.codes/</id>
   
   <author>
@@ -15,6 +15,30 @@
   </author>
   
   <generator uri="https://hexo.io/">Hexo</generator>
+  
+  <entry>
+    <title>Obsidian 笔记怎么在电脑和安卓之间同步？从第一次配置到旧版升级</title>
+    <link href="https://zhlifeiy.codes/2026/12/19/obsidian-sync-getting-started/"/>
+    <id>https://zhlifeiy.codes/2026/12/19/obsidian-sync-getting-started/</id>
+    <published>2026-12-19T12:38:20.000Z</published>
+    <updated>2026-12-19T12:38:20.000Z</updated>
+    
+    
+    <summary type="html">&lt;p&gt;电脑刚写完一篇笔记，手机刷新了两次还看不到。遇到这种情况，我会先打开 GitHub，看看那句话有没有出现在仓库里。只看这一处，就知道下一步该查电脑还是手机。&lt;/p&gt;
+&lt;div class=&quot;audio-player&quot;&gt;&lt;p&gt;🎧 文章导读&lt;/p&gt;&lt;audio controls preload=&quot;none&quot; src=&quot;/audio/obsidian-sync-getting-started/narration.mp3&quot;&gt;您的浏览器不支持音频播放。&lt;/audio&gt;&lt;/div&gt;</summary>
+    
+    
+    
+    <category term="Android 开发" scheme="https://zhlifeiy.codes/categories/Android-%E5%BC%80%E5%8F%91/"/>
+    
+    
+    <category term="Android" scheme="https://zhlifeiy.codes/tags/Android/"/>
+    
+    <category term="Obsidian" scheme="https://zhlifeiy.codes/tags/Obsidian/"/>
+    
+    <category term="GitHub" scheme="https://zhlifeiy.codes/tags/GitHub/"/>
+    
+  </entry>
   
   <entry>
     <title>每次冷却 100 毫秒，一个网关每秒能跑十个任务吗？</title>
@@ -537,37 +561,6 @@
     <category term="AI协作" scheme="https://zhlifeiy.codes/tags/AI%E5%8D%8F%E4%BD%9C/"/>
     
     <category term="工具评测" scheme="https://zhlifeiy.codes/tags/%E5%B7%A5%E5%85%B7%E8%AF%84%E6%B5%8B/"/>
-    
-  </entry>
-  
-  <entry>
-    <title>从 mock 页到真表：访客设备列表的两表设计、9+1 造数与外部 review 的四个 P2</title>
-    <link href="https://zhlifeiy.codes/2026/09/09/2026-09-09-visitor-device-real-api/"/>
-    <id>https://zhlifeiy.codes/2026/09/09/2026-09-09-visitor-device-real-api/</id>
-    <published>2026-09-09T14:00:00.000Z</published>
-    <updated>2026-09-09T14:00:00.000Z</updated>
-    
-    
-    <summary type="html">&lt;h2 id=&quot;导读&quot;&gt;&lt;a href=&quot;#导读&quot; class=&quot;headerlink&quot; title=&quot;导读&quot;&gt;&lt;/a&gt;导读&lt;/h2&gt;&lt;blockquote&gt;
-&lt;p&gt;一个纯 mock 的演示页面要接成真实接口。动手前先做数据普查——确认全系统真的没有访客设备表；然后设计”实体 + 事件”两张新表，用 9+1 的造数结构让”在线时长”不需要定时任务就能自然增长；最后外部 review 抓出四个 P2，其中一个 OGNL Date 坑在老代码里还埋着同款雷。&lt;/p&gt;
-&lt;/blockquote&gt;</summary>
-    
-    
-    
-    <category term="项目笔记" scheme="https://zhlifeiy.codes/categories/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/"/>
-    
-    <category term="南网" scheme="https://zhlifeiy.codes/categories/%E9%A1%B9%E7%9B%AE%E7%AC%94%E8%AE%B0/%E5%8D%97%E7%BD%91/"/>
-    
-    
-    <category term="MyBatis" scheme="https://zhlifeiy.codes/tags/MyBatis/"/>
-    
-    <category term="代码审查" scheme="https://zhlifeiy.codes/tags/%E4%BB%A3%E7%A0%81%E5%AE%A1%E6%9F%A5/"/>
-    
-    <category term="E2E测试" scheme="https://zhlifeiy.codes/tags/E2E%E6%B5%8B%E8%AF%95/"/>
-    
-    <category term="访客系统" scheme="https://zhlifeiy.codes/tags/%E8%AE%BF%E5%AE%A2%E7%B3%BB%E7%BB%9F/"/>
-    
-    <category term="表设计" scheme="https://zhlifeiy.codes/tags/%E8%A1%A8%E8%AE%BE%E8%AE%A1/"/>
     
   </entry>
   
